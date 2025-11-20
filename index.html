@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Gestor de Presupuesto — Web Components</title>
+
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+
+  <style>
+    /* Diseño general (elegante, contraste y sombras) */
+    :root{
+      --bg: #0f1720;
+      --card: #0b1220;
+      --accent: #10b981;
+      --muted: #9ca3af;
+      --panel: rgba(255,255,255,0.03);
+      --white: #ffffff;
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#071021 0%, #081426 60%);
+      color:var(--white);
+      -webkit-font-smoothing:antialiased;
+    }
+
+    .wrap{
+      max-width:980px;
+      margin:32px auto;
+      padding:24px;
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom:18px;
+    }
+
+    header h1{
+      margin:0;
+      font-size:20px;
+      letter-spacing:0.6px;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 360px;
+      gap:20px;
+      align-items:start;
+    }
+
+    /* Panel */
+    .panel{
+      background:var(--card);
+      border-radius:12px;
+      padding:16px;
+      box-shadow: 0 6px 20px rgba(2,6,23,0.6);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+
+    /* Formulario creación */
+    form#createGastoForm {
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    label{
+      font-size:13px;
+      color:var(--muted);
+    }
+    input[type="text"], input[type="number"], input[type="datetime-local"]{
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid rgba(255,255,255,0.06);
+      background:var(--panel);
+      color:var(--white);
+      outline:none;
+    }
+    .row{
+      display:flex;
+      gap:10px;
+    }
+    .row > * { flex:1; }
+
+    button.primary{
+      background: linear-gradient(90deg,var(--accent), #06b6d4);
+      color:#042024;
+      border:none;
+      padding:10px 14px;
+      border-radius:10px;
+      font-weight:600;
+      cursor:pointer;
+    }
+    button.ghost{
+      background:transparent;
+      border:1px solid rgba(255,255,255,0.06);
+      color:var(--white);
+      padding:8px 12px;
+      border-radius:8px;
+      cursor:pointer;
+    }
+
+    /* Listado de gastos (contenedor) */
+    #listadoGastos {
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    footer{
+      margin-top:20px;
+      text-align:center;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    /* Mobile */
+    @media (max-width:880px){
+      .grid{ grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Gestor de Presupuesto — Componentes Web</h1>
+      <div id="totalGastos" style="text-align:right"></div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: listado -->
+      <div class="panel">
+        <h3 style="margin:0 0 10px 0">Listado de gastos</h3>
+        <div id="listadoGastos"></div>
+      </div>
+
+      <!-- Right: formulario -->
+      <aside class="panel">
+        <h3 style="margin-top:0">Nuevo gasto</h3>
+
+        <form id="createGastoForm" autocomplete="off">
+          <label>Descripción</label>
+          <input type="text" name="descripcion" required placeholder="Ej. Compra supermercado">
+
+          <label>Valor (€)</label>
+          <input type="number" name="valor" required min="0" step="0.01" placeholder="Ej. 23.50">
+
+          <label>Fecha y hora</label>
+          <input type="datetime-local" name="fecha" required>
+
+          <label>Etiquetas (separadas por comas)</label>
+          <input type="text" name="etiquetas" placeholder="casa, comida">
+
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="submit" class="primary">Añadir gasto</button>
+            <button type="button" id="btnReset" class="ghost">Reset</button>
+          </div>
+        </form>
+
+        <hr style="margin:14px 0; border-color: rgba(255,255,255,0.04)">
+
+        <div style="color:var(--muted); font-size:13px;">
+          <strong>Consejo:</strong> pulsa <em>Editar</em> en cualquier gasto para modificarlo sin recargar.
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      By: <a href="https://www.linkedin.com/in/diego-ayala/?originalSubdomain=es" target="_blank" style="color:inherit">Diego</a>
+    </footer>
+  </div>
+
+  <!-- PLANTILLA del componente <mi-gasto> -->
+  <template id="tpl-mi-gasto">
+    <style>
+      :host {
+        display:block;
+        --bg: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+        font-family: inherit;
+      }
+      .card {
+        background: var(--bg);
+        border-radius:10px;
+        padding:12px;
+        display:flex;
+        gap:12px;
+        align-items:flex-start;
+        justify-content:space-between;
+        border:1px solid rgba(255,255,255,0.03);
+      }
+      .left {
+        flex:1;
+        min-width:0;
+      }
+      .desc {
+        font-weight:700;
+        font-size:15px;
+        margin-bottom:6px;
+        white-space:nowrap;
+        overflow:hidden;
+        text-overflow:ellipsis;
+      }
+      .meta {
+        color: #9ca3af;
+        font-size:13px;
+      }
+      .tags {
+        margin-top:8px;
+        font-size:13px;
+        color:#d1fae5;
+      }
+      .actions {
+        display:flex;
+        flex-direction:column;
+        gap:8px;
+        align-items:flex-end;
+      }
+      button {
+        background:transparent;
+        color:var(--white);
+        border:1px solid rgba(255,255,255,0.06);
+        padding:6px 8px;
+        border-radius:8px;
+        cursor:pointer;
+        font-size:13px;
+      }
+      button.edit {
+        background: linear-gradient(90deg,#f59e0b,#ef4444);
+        color:#042024;
+        border:none;
+      }
+      button.delete {
+        background: transparent;
+        color:#fca5a5;
+      }
+
+      /* Form edición (oculto por defecto) */
+      form.editForm {
+        margin-top:10px;
+        display:none;
+        gap:8px;
+      }
+      form.editForm.show {
+        display:flex;
+        flex-direction:column;
+      }
+      form.editForm input {
+        padding:8px;
+        border-radius:8px;
+        border:1px solid rgba(255,255,255,0.04);
+        background: transparent;
+        color:var(--white);
+      }
+      .editActions {
+        display:flex;
+        gap:8px;
+        justify-content:flex-end;
+      }
+      .small-muted{ color:#9ca3af; font-size:12px; margin-top:6px; }
+    </style>
+
+    <div class="card">
+      <div class="left">
+        <div id="descripcion" class="desc">Descripción</div>
+        <div id="valor" class="meta">0 €</div>
+        <div id="fecha" class="meta small-muted">fecha</div>
+        <div id="etiquetas" class="tags">#tags</div>
+
+        <form class="editForm" id="editForm">
+          <input type="text" id="editDescripcion" placeholder="Descripción" required />
+          <input type="number" id="editValor" step="0.01" min="0" placeholder="Valor" required />
+          <input type="datetime-local" id="editFecha" required />
+          <input type="text" id="editEtiquetas" placeholder="etiqueta1, etiqueta2" />
+          <div class="editActions">
+            <button type="button" id="cancelEdit" class="ghost">Cancelar</button>
+            <button type="submit" id="submitEdit" class="primary">Guardar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="actions">
+        <div style="font-weight:700; color:#a7f3d0" id="valorProminent">0 €</div>
+        <div>
+          <button id="btnEdit" class="edit">Editar</button>
+        </div>
+        <div>
+          <button id="btnDelete" class="delete">Borrar</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Script principal que crea los componentes -->
+  <script type="module" src="./js/gestionPresupuestoWebV2.js"></script>
+</body>
+</html>
